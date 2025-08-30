@@ -280,14 +280,18 @@ class ParticleGrid {
 
     const scrollSpeed = 1.0;
 
-    // Infinite left scrolling with optimized loop
+    // Infinite left scrolling with proper wrapping
+    const totalWidth = this.gridSpacing * this.grids.length;
+    const scrollOffset = (currentTime * scrollSpeed) % totalWidth;
+
     for (let i = 0; i < this.grids.length; i++) {
       const grid = this.grids[i];
-      grid.position.x = i * this.gridSpacing - currentTime * scrollSpeed;
+      const basePosition = i * this.gridSpacing;
+      grid.position.x = basePosition - scrollOffset;
 
-      // Wrap around when grid moves too far left
+      // Wrap grids that have moved too far left to the right side
       if (grid.position.x < -this.gridSpacing) {
-        grid.position.x += this.gridSpacing * 3;
+        grid.position.x += totalWidth;
       }
     }
 
