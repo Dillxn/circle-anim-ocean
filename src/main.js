@@ -175,7 +175,7 @@ class ParticleGrid {
 
     // Grid parameters - optimized for performance
     const gridSize = 12; // Reduced from 15 for better performance
-    const spacing = .9;
+    const spacing = 0.9;
     const particleSize = 0.8;
 
     // Create a single plane geometry for all particles
@@ -196,6 +196,16 @@ class ParticleGrid {
     this.spacing = spacing;
     this.gridSpacing = gridSize * spacing;
 
+    // Wave parameters for ocean-like effect
+    this.waveParams = {
+      amplitude: 0.3, // Height of waves
+      frequency: 0.8, // Wave frequency
+      speed: 1.2, // Wave animation speed
+      waveLength: 4.0, // Distance between wave peaks
+      secondaryAmplitude: 0.15, // Secondary wave height
+      secondaryFrequency: 1.5, // Secondary wave frequency
+    };
+
     // Create multiple grids for infinite scrolling
     this.grids = [];
     for (let gridIndex = 0; gridIndex < 3; gridIndex++) {
@@ -206,20 +216,36 @@ class ParticleGrid {
         for (let j = 0; j < gridSize; j++) {
           const plane = new THREE.Mesh(planeGeometry, material.clone());
 
+          // Store original grid position for wave calculations
+          const originalX = (i - gridSize / 2) * spacing;
+          const originalZ = (j - gridSize / 2) * spacing;
+
+          plane.userData = {
+            originalX: originalX,
+            originalZ: originalZ,
+            gridI: i,
+            gridJ: j,
+          };
+
           // Position the plane
           plane.position.set(
-            (i - gridSize / 2) * spacing, // X: left-right
-            0, // Y: height (ground level)
-            (j - gridSize / 2) * spacing // Z: forward-back
+            originalX, // X: left-right
+            0, // Y: height (will be animated with waves)
+            originalZ // Z: forward-back
           );
 
           // Rotate to lie flat on the ground (facing up)
           plane.rotation.x = -Math.PI / 2;
 
-          // Add some color variation
-          const hue = (i + j) / (gridSize * 2);
-          const color = new THREE.Color().setHSL(hue, 0.7, 0.6);
+          // Add some color variation with ocean-like blues and greens
+          const hue = 0.5 + (i + j) / (gridSize * 8); // Blue-green range
+          const saturation = 0.6 + Math.sin((i + j) * 0.5) * 0.2;
+          const lightness = 0.4 + Math.cos((i - j) * 0.3) * 0.2;
+          const color = new THREE.Color().setHSL(hue, saturation, lightness);
           plane.material.color = color;
+
+          // Store the original base color for animation
+          plane.userData.baseColor = color.clone();
 
           gridGroup.add(plane);
         }
@@ -259,6 +285,73 @@ class ParticleGrid {
     const effectPass = new EffectPass(this.camera, depthOfFieldEffect);
     effectPass.renderToScreen = true;
     this.composer.addPass(effectPass);
+  }
+
+  animateWaves(grid, time) {
+    // Animate each particle in the grid with wave motion
+    grid.children.forEach((particle) => {
+      if (!particle.userData) return;
+
+      const { originalX, originalZ } = particle.userData;
+
+      // Calculate world position including grid offset
+      const worldX = originalX + grid.position.x;
+      const worldZ = originalZ + grid.position.z;
+
+      // Primary wave - main ocean swell
+      const primaryWave =
+        Math.sin(
+          worldX / this.waveParams.waveLength + time * this.waveParams.speed
+        ) * this.waveParams.amplitude;
+
+      // Secondary wave - cross-directional waves for more realistic motion
+      const secondaryWave =
+        Math.sin(
+          worldZ / (this.waveParams.waveLength * 0.7) +
+            worldX / (this.waveParams.waveLength * 1.3) +
+            time * this.waveParams.speed * this.waveParams.secondaryFrequency
+        ) * this.waveParams.secondaryAmplitude;
+
+      // Tertiary wave - small ripples for detail
+      const ripples = Math.sin(worldX * 2.5 + worldZ * 1.8 + time * 3.0) * 0.05;
+
+      // Combine all wave components
+      const totalWaveHeight = primaryWave + secondaryWave + ripples;
+
+      // Apply wave height to particle position
+      particle.position.y = totalWaveHeight;
+
+      // Add subtle rotation based on wave slope for more realism
+      const waveSlope =
+        Math.cos(
+          worldX / this.waveParams.waveLength + time * this.waveParams.speed
+        ) * 0.1;
+
+      particle.rotation.z = waveSlope * 0.2;
+
+      // Subtle color variation based on wave height for depth effect
+      const waveIntensity =
+        (totalWaveHeight + this.waveParams.amplitude) /
+        (this.waveParams.amplitude * 2);
+
+      // Create dramatic pulsing highlight effect that fades in and out
+      const pulseSpeed = 1.5; // Speed of the pulse cycle
+      const pulsePhase =
+        (time * pulseSpeed + worldX * 0.8 + worldZ * 0.6) % (Math.PI * 2);
+      const pulseIntensity = (Math.sin(pulsePhase) + 1) * 0.5; // 0 to 1
+
+      // Create a more dramatic pulse curve (sharper peaks)
+      const sharpPulse = Math.pow(pulseIntensity, 0.3);
+
+      // Combine wave-based color with dramatic pulsing highlight
+      const baseMultiplier = 0.6 + waveIntensity * 0.4; // Slightly darker base
+      const highlightMultiplier = 1.0 + sharpPulse * 2.5; // Much brighter highlights
+      const finalMultiplier = baseMultiplier * highlightMultiplier;
+
+      // Apply color with dramatic fade in/out effect
+      particle.material.color.copy(particle.userData.baseColor);
+      particle.material.color.multiplyScalar(finalMultiplier);
+    });
   }
 
   loadSVGTexture(url) {
@@ -385,6 +478,9 @@ class ParticleGrid {
       if (grid.position.x < -this.gridSpacing) {
         grid.position.x += totalWidth;
       }
+
+      // Apply wave animation to each particle in the grid
+      this.animateWaves(grid, currentTime);
     }
 
     // Render with post-processing
