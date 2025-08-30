@@ -196,6 +196,9 @@ class ParticleGrid {
     this.spacing = spacing;
     this.gridSpacing = gridSize * spacing;
 
+    // Create floating white particles
+    await this.createFloatingParticles();
+
     // Wave parameters for ocean-like effect
     this.waveParams = {
       amplitude: 0.4, // Height of waves
@@ -355,6 +358,119 @@ class ParticleGrid {
     });
   }
 
+  async createFloatingParticles() {
+    console.log('Creating floating white particles...');
+
+    // Parameters for floating particles
+    const particleCount = 5000;
+    const heightRange = { min: -10, max: 8 }; // Height range for particles
+
+    // Create geometry for smaller white dots
+    const dotGeometry = new THREE.SphereGeometry(0.02, 3, 2); // Smaller radius and fewer segments
+
+    // Create white material with more transparency
+    const dotMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: .2, // More transparent
+    });
+
+    // Create particle system - use multiple groups like the main grid for scrolling
+    this.floatingParticleGroups = [];
+
+    // Create 3 groups of particles to match the grid system
+    for (let groupIndex = 0; groupIndex < 3; groupIndex++) {
+      const particleGroup = new THREE.Group();
+
+      for (let i = 0; i < particleCount / 3; i++) {
+        const particle = new THREE.Mesh(dotGeometry, dotMaterial.clone());
+
+        // Position particles within the grid area
+        particle.position.set(
+          (Math.random() - 0.5) * this.gridSpacing,
+          heightRange.min + Math.random() * (heightRange.max - heightRange.min),
+          (Math.random() - 0.5) * this.gridSpacing
+        );
+
+        // Store movement parameters for each particle
+        particle.userData = {
+          originalY: particle.position.y,
+          floatOffset: Math.random() * Math.PI * 2, // Random phase for floating motion
+          size: 0.015 + Math.random() * 0.015, // Smaller size variation
+          opacity: 0.15 + Math.random() * 0.25, // Lower opacity variation
+          driftZ: (Math.random() - 0.5) * 0.3, // Gentle Z drift
+        };
+
+        // Apply size and opacity variations
+        particle.scale.setScalar(particle.userData.size / 0.02);
+        particle.material.opacity = particle.userData.opacity;
+
+        particleGroup.add(particle);
+      }
+
+      // Position groups to match grid spacing
+      particleGroup.position.x = groupIndex * this.gridSpacing;
+      particleGroup.position.z = 0;
+
+      this.scene.add(particleGroup);
+      this.floatingParticleGroups.push(particleGroup);
+    }
+
+    console.log(
+      'Created',
+      particleCount,
+      'floating particles in',
+      this.floatingParticleGroups.length,
+      'groups'
+    );
+  }
+
+  animateFloatingParticles(time, scrollOffset) {
+    if (!this.floatingParticleGroups) return;
+
+    // Apply the same scrolling logic as the main grids
+    const totalWidth = this.gridSpacing * this.floatingParticleGroups.length;
+
+    for (let i = 0; i < this.floatingParticleGroups.length; i++) {
+      const particleGroup = this.floatingParticleGroups[i];
+      const basePosition = i * this.gridSpacing;
+
+      // Apply same scrolling as main grid
+      particleGroup.position.x = basePosition - scrollOffset;
+
+      // Wrap groups that have moved too far left to the right side
+      if (particleGroup.position.x < -this.gridSpacing) {
+        particleGroup.position.x += totalWidth;
+      }
+
+      // Animate individual particles within each group
+      particleGroup.children.forEach((particle) => {
+        const userData = particle.userData;
+
+        // Gentle floating motion
+        particle.position.y =
+          userData.originalY +
+          Math.sin(time * 0.4 + userData.floatOffset) * 0.4;
+
+        // Subtle Z drift
+        particle.position.z += userData.driftZ * 0.016;
+
+        // Keep particles within bounds
+        const halfGrid = this.gridSpacing / 2;
+        if (particle.position.z > halfGrid) {
+          particle.position.z = -halfGrid;
+        } else if (particle.position.z < -halfGrid) {
+          particle.position.z = halfGrid;
+        }
+
+        // Subtle opacity pulsing
+        const pulsePhase = time * 0.6 + userData.floatOffset;
+        const opacityMultiplier = 0.8 + Math.sin(pulsePhase) * 0.2;
+        particle.material.opacity = userData.opacity * opacityMultiplier;
+      });
+    }
+  }
+
   loadSVGTexture(url) {
     return new Promise((resolve) => {
       // Convert SVG to canvas texture with high resolution
@@ -483,6 +599,9 @@ class ParticleGrid {
       // Apply wave animation to each particle in the grid
       this.animateWaves(grid, currentTime);
     }
+
+    // Animate floating white particles with same scroll offset
+    this.animateFloatingParticles(currentTime * 2, scrollOffset * 2);
 
     // Render with post-processing
     this.composer.render();
