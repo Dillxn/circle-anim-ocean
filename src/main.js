@@ -174,9 +174,9 @@ class ParticleGrid {
     console.log('Texture loaded:', texture);
 
     // Grid parameters - optimized for performance
-    const gridSize = 12; // Reduced from 15 for better performance
-    const spacing = 0.9;
-    const particleSize = 0.8;
+    const gridSize = 48; // Reduced from 15 for better performance
+    const spacing = 2.1;
+    const particleSize = 2;
 
     // Create a single plane geometry for all particles
     const planeGeometry = new THREE.PlaneGeometry(particleSize, particleSize);
@@ -272,13 +272,14 @@ class ParticleGrid {
     const renderPass = new RenderPass(this.scene, this.camera);
     this.composer.addPass(renderPass);
 
-    // Create bokeh DOF with clear foreground focus zone
+    // Create bokeh DOF with clear foreground focus zone using bokeh shader 2
     const depthOfFieldEffect = new DepthOfFieldEffect(this.camera, {
-      focusDistance: 0.1, // Focus on particles in the middle distance
-      focalLength: 0.5, // Wider focus zone for clear foreground
+      focusDistance: 0.01, // Focus on particles in the middle distance
+      focalLength: 0.01, // Wider focus zone for clear foreground
       bokehScale: 8.0, // Large bokeh circles for background
       height: 720, // High resolution for smooth bokeh
       width: 720,
+      bokeh: 2, // Use bokeh shader 2 for different bokeh rendering
     });
 
     // Add effect pass
