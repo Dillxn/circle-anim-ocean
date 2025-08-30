@@ -19,11 +19,12 @@ class ParticleGrid {
       antialias: true,
       powerPreference: 'high-performance',
       stencil: false,
-      depth: false,
+      depth: true, // Enable depth buffer for proper DOF
+      alpha: false, // Better performance when we don't need transparency
     });
 
-    // Performance optimizations
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Use full device pixel ratio for crisp rendering on high-DPI displays
+    this.renderer.setPixelRatio(window.devicePixelRatio);
 
     // Camera controls
     this.keys = {};
@@ -174,7 +175,7 @@ class ParticleGrid {
 
     // Grid parameters - optimized for performance
     const gridSize = 12; // Reduced from 15 for better performance
-    const spacing = 0.5;
+    const spacing = 0.7;
     const particleCount = gridSize * gridSize;
 
     // Create geometry
@@ -203,16 +204,18 @@ class ParticleGrid {
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-    // Create material with performance optimizations
+    // Create material optimized for DOF
     const material = new THREE.PointsMaterial({
       map: texture,
       size: 0.8,
       vertexColors: true,
       transparent: true,
       alphaTest: 0.1,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending, // Use normal blending for proper depth
       sizeAttenuation: true,
       fog: false, // Disable fog calculations
+      depthWrite: true, // Enable depth writing for DOF
+      depthTest: true, // Enable depth testing for DOF
     });
 
     // Share geometry across all grids to save memory
@@ -238,19 +241,22 @@ class ParticleGrid {
   }
 
   setupPostProcessing() {
-    // Create composer for post-processing
-    this.composer = new EffectComposer(this.renderer);
+    // Create composer for post-processing with higher resolution
+    this.composer = new EffectComposer(this.renderer, {
+      frameBufferType: THREE.HalfFloatType, // Better precision for DOF
+    });
 
     // Add render pass
     const renderPass = new RenderPass(this.scene, this.camera);
     this.composer.addPass(renderPass);
 
-    // Create extreme depth of field effect - focus on middle row
+    // Create bokeh DOF with clear foreground focus zone
     const depthOfFieldEffect = new DepthOfFieldEffect(this.camera, {
-      focusDistance: .1, // Adjusted focus distance for higher camera position
-      focalLength: .8, // Slightly increased for better focus control
-      bokehScale: 15.0, // Increased blur for more dramatic effect
-      height: 40,
+      focusDistance: .1, // Focus on particles in the middle distance
+      focalLength: .5, // Wider focus zone for clear foreground
+      bokehScale: 8.0, // Large bokeh circles for background
+      height: 720, // High resolution for smooth bokeh
+      width: 720,
     });
 
     // Add effect pass
@@ -261,19 +267,26 @@ class ParticleGrid {
 
   loadSVGTexture(url) {
     return new Promise((resolve) => {
-      // Convert SVG to canvas texture with optimizations
+      // Convert SVG to canvas texture with high resolution
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
-        canvas.width = 64;
-        canvas.height = 64;
 
-        ctx.drawImage(img, 0, 0, 64, 64);
+        // Use higher resolution for crisp rendering
+        const size = 256; // Increased from 64 to 256 for better quality
+        canvas.width = size;
+        canvas.height = size;
+
+        // Enable image smoothing for better quality
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
+        ctx.drawImage(img, 0, 0, size, size);
 
         const texture = new THREE.CanvasTexture(canvas);
-        texture.generateMipmaps = false; // Disable mipmaps for better performance
-        texture.minFilter = THREE.LinearFilter;
+        texture.generateMipmaps = true; // Enable mipmaps for better quality at distance
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
         texture.magFilter = THREE.LinearFilter;
         texture.needsUpdate = true;
 
