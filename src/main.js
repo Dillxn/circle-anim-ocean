@@ -21,9 +21,8 @@ class ParticleGrid {
     this.renderer.setClearColor(0x000000);
     document.body.appendChild(this.renderer.domElement);
 
-    // Position camera above the grid looking down
-    this.camera.position.set(0, 12, 3);
-    this.camera.rotation.x = -1.2; // Steep downward angle
+    // Position camera slightly above the grid with gentle downward angle
+    this.camera.position.set(0, 4, 6);
     this.camera.lookAt(0, 0, 0);
 
     // Setup post-processing for DOF
@@ -58,9 +57,9 @@ class ParticleGrid {
     let index = 0;
     for (let i = 0; i < gridSize; i++) {
       for (let j = 0; j < gridSize; j++) {
-        positions[index * 3] = (i - gridSize / 2) * spacing;
-        positions[index * 3 + 1] = (j - gridSize / 2) * spacing;
-        positions[index * 3 + 2] = 0;
+        positions[index * 3] = (i - gridSize / 2) * spacing;     // X: left-right
+        positions[index * 3 + 1] = 0;                           // Y: height (ground level)
+        positions[index * 3 + 2] = (j - gridSize / 2) * spacing; // Z: forward-back
         
         // Add some color variation
         const hue = (i + j) / (gridSize * 2);
@@ -115,9 +114,9 @@ class ParticleGrid {
     
     // Create extreme depth of field effect - focus on middle row
     const depthOfFieldEffect = new DepthOfFieldEffect(this.camera, {
-      focusDistance: 0.08, // Focus on center of grid
-      focalLength: 0.005,  // Extremely shallow depth of field
-      bokehScale: 12.0,    // Massive blur for outer rows
+      focusDistance: 0.12, // Adjusted focus distance for higher camera position
+      focalLength: 0.008,  // Slightly increased for better focus control
+      bokehScale: 15.0,    // Increased blur for more dramatic effect
       height: 480
     });
     
