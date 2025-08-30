@@ -175,66 +175,62 @@ class ParticleGrid {
 
     // Grid parameters - optimized for performance
     const gridSize = 12; // Reduced from 15 for better performance
-    const spacing = 0.7;
-    const particleCount = gridSize * gridSize;
+    const spacing = .9;
+    const particleSize = 0.8;
 
-    // Create geometry
-    const geometry = new THREE.BufferGeometry();
-    const positions = new Float32Array(particleCount * 3);
-    const colors = new Float32Array(particleCount * 3);
+    // Create a single plane geometry for all particles
+    const planeGeometry = new THREE.PlaneGeometry(particleSize, particleSize);
 
-    let index = 0;
-    for (let i = 0; i < gridSize; i++) {
-      for (let j = 0; j < gridSize; j++) {
-        positions[index * 3] = (i - gridSize / 2) * spacing; // X: left-right
-        positions[index * 3 + 1] = 0; // Y: height (ground level)
-        positions[index * 3 + 2] = (j - gridSize / 2) * spacing; // Z: forward-back
-
-        // Add some color variation
-        const hue = (i + j) / (gridSize * 2);
-        const color = new THREE.Color().setHSL(hue, 0.7, 0.6);
-        colors[index * 3] = color.r;
-        colors[index * 3 + 1] = color.g;
-        colors[index * 3 + 2] = color.b;
-
-        index++;
-      }
-    }
-
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
-    // Create material optimized for DOF
-    const material = new THREE.PointsMaterial({
+    // Create material for flat-lying SVGs
+    const material = new THREE.MeshBasicMaterial({
       map: texture,
-      size: 0.8,
-      vertexColors: true,
       transparent: true,
       alphaTest: 0.1,
-      blending: THREE.NormalBlending, // Use normal blending for proper depth
-      sizeAttenuation: true,
-      fog: false, // Disable fog calculations
-      depthWrite: true, // Enable depth writing for DOF
-      depthTest: true, // Enable depth testing for DOF
+      side: THREE.DoubleSide, // Visible from both sides
+      depthWrite: true,
+      depthTest: true,
     });
-
-    // Share geometry across all grids to save memory
-    this.sharedGeometry = geometry;
 
     // Store grid parameters for animation
     this.gridSize = gridSize;
     this.spacing = spacing;
     this.gridSpacing = gridSize * spacing;
 
-    // Create multiple grids for infinite scrolling - reuse geometry
+    // Create multiple grids for infinite scrolling
     this.grids = [];
-    for (let i = 0; i < 3; i++) {
-      const particles = new THREE.Points(this.sharedGeometry, material);
-      particles.position.x = i * this.gridSpacing;
-      particles.position.z = 0;
-      particles.frustumCulled = true; // Enable frustum culling
-      this.scene.add(particles);
-      this.grids.push(particles);
+    for (let gridIndex = 0; gridIndex < 3; gridIndex++) {
+      const gridGroup = new THREE.Group();
+
+      // Create individual planes for each position in the grid
+      for (let i = 0; i < gridSize; i++) {
+        for (let j = 0; j < gridSize; j++) {
+          const plane = new THREE.Mesh(planeGeometry, material.clone());
+
+          // Position the plane
+          plane.position.set(
+            (i - gridSize / 2) * spacing, // X: left-right
+            0, // Y: height (ground level)
+            (j - gridSize / 2) * spacing // Z: forward-back
+          );
+
+          // Rotate to lie flat on the ground (facing up)
+          plane.rotation.x = -Math.PI / 2;
+
+          // Add some color variation
+          const hue = (i + j) / (gridSize * 2);
+          const color = new THREE.Color().setHSL(hue, 0.7, 0.6);
+          plane.material.color = color;
+
+          gridGroup.add(plane);
+        }
+      }
+
+      gridGroup.position.x = gridIndex * this.gridSpacing;
+      gridGroup.position.z = 0;
+      gridGroup.frustumCulled = true;
+
+      this.scene.add(gridGroup);
+      this.grids.push(gridGroup);
     }
 
     console.log('Particle system created with', this.grids.length, 'grids');
@@ -252,8 +248,8 @@ class ParticleGrid {
 
     // Create bokeh DOF with clear foreground focus zone
     const depthOfFieldEffect = new DepthOfFieldEffect(this.camera, {
-      focusDistance: .1, // Focus on particles in the middle distance
-      focalLength: .5, // Wider focus zone for clear foreground
+      focusDistance: 0.1, // Focus on particles in the middle distance
+      focalLength: 0.5, // Wider focus zone for clear foreground
       bokehScale: 8.0, // Large bokeh circles for background
       height: 720, // High resolution for smooth bokeh
       width: 720,
