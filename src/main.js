@@ -176,7 +176,7 @@ class ParticleGrid {
     // Grid parameters - optimized for performance
     const gridSize = 48; // Reduced from 15 for better performance
     const spacing = 2.1;
-    const particleSize = 2;
+    const particleSize = 1.8;
 
     // Create a single plane geometry for all particles
     const planeGeometry = new THREE.PlaneGeometry(particleSize, particleSize);
@@ -240,10 +240,11 @@ class ParticleGrid {
           // Rotate to lie flat on the ground (facing up)
           plane.rotation.x = -Math.PI / 2;
 
-          // Add some color variation with ocean-like blues and greens
-          const hue = 0.5 + (i + j) / (gridSize * 8); // Blue-green range
-          const saturation = 0.6 + Math.sin((i + j) * 0.5) * 0.2;
-          const lightness = 0.4 + Math.cos((i - j) * 0.3) * 0.2;
+          // Add vibrant color variation across the spectrum with seamless grid repetition
+          const worldI = i + gridIndex * gridSize; // Global position across all grids
+          const hue = ((worldI + j) / (gridSize * 2)) % 1.0; // Full color spectrum
+          const saturation = 0.85 + Math.sin((worldI + j) * 0.5) * 0.15; // Much higher saturation
+          const lightness = 0.55 + Math.cos((worldI - j) * 0.3) * 0.25; // Brighter colors
           const color = new THREE.Color().setHSL(hue, saturation, lightness);
           plane.material.color = color;
 
@@ -362,17 +363,17 @@ class ParticleGrid {
     console.log('Creating floating white particles...');
 
     // Parameters for floating particles
-    const particleCount = 500;
+    const particleCount = 50000;
     const heightRange = { min: -3, max: 7 }; // Height range for particles
 
     // Create geometry for smaller white dots
-    const dotGeometry = new THREE.SphereGeometry(0.02, 3, 2); // Smaller radius and fewer segments
+    const dotGeometry = new THREE.SphereGeometry(0.01, 3, 2); // Smaller radius and fewer segments
 
     // Create white material with more transparency
     const dotMaterial = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: .1, // More transparent
+      opacity: 0.8, // More transparent
     });
 
     // Create particle system - use multiple groups like the main grid for scrolling
@@ -601,7 +602,7 @@ class ParticleGrid {
     }
 
     // Animate floating white particles with same scroll offset
-    this.animateFloatingParticles(currentTime * 2, scrollOffset * 2);
+    this.animateFloatingParticles(currentTime * 2, scrollOffset * .5);
 
     // Render with post-processing
     this.composer.render();
