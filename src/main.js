@@ -31,8 +31,15 @@ class ParticleGrid {
     this.moveSpeed = 5.0;
     this.lookSpeed = 2.0; // Speed for arrow key rotation
 
+    // Camera persistence
+    this.cameraStateFile = 'camera-state.json';
+    this.lastMovementTime = 0;
+    this.saveDelay = 1000; // Save after 1 second of no movement
+    this.isMoving = false;
+
     this.init();
     this.setupControls();
+    this.loadCameraState();
     this.start();
   }
 
@@ -87,20 +94,32 @@ class ParticleGrid {
     if (this.keys['KeyD']) moveVector.x += 1;
 
     // Handle rotation input (Arrow keys)
-    if (this.keys['ArrowLeft'])
+    let rotationChanged = false;
+    if (this.keys['ArrowLeft']) {
       this.cameraRotation.y += this.lookSpeed * deltaTime;
-    if (this.keys['ArrowRight'])
+      rotationChanged = true;
+    }
+    if (this.keys['ArrowRight']) {
       this.cameraRotation.y -= this.lookSpeed * deltaTime;
-    if (this.keys['ArrowUp'])
+      rotationChanged = true;
+    }
+    if (this.keys['ArrowUp']) {
       this.cameraRotation.x += this.lookSpeed * deltaTime;
-    if (this.keys['ArrowDown'])
+      rotationChanged = true;
+    }
+    if (this.keys['ArrowDown']) {
       this.cameraRotation.x -= this.lookSpeed * deltaTime;
+      rotationChanged = true;
+    }
 
     // Clamp vertical rotation
     this.cameraRotation.x = Math.max(
       -Math.PI / 2,
       Math.min(Math.PI / 2, this.cameraRotation.x)
     );
+
+    // Check if camera is moving
+    const isCurrentlyMoving = moveVector.length() > 0 || rotationChanged;
 
     // Normalize movement vector
     if (moveVector.length() > 0) {
@@ -132,6 +151,18 @@ class ParticleGrid {
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.y = this.cameraRotation.y;
     this.camera.rotation.x = this.cameraRotation.x;
+
+    // Handle camera state saving
+    if (isCurrentlyMoving) {
+      this.isMoving = true;
+      this.lastMovementTime = performance.now();
+    } else if (
+      this.isMoving &&
+      performance.now() - this.lastMovementTime > this.saveDelay
+    ) {
+      this.isMoving = false;
+      this.saveCameraState();
+    }
   }
 
   async createParticleSystem() {
@@ -143,7 +174,7 @@ class ParticleGrid {
 
     // Grid parameters - optimized for performance
     const gridSize = 12; // Reduced from 15 for better performance
-    const spacing = 1.0;
+    const spacing = 0.5;
     const particleCount = gridSize * gridSize;
 
     // Create geometry
@@ -216,10 +247,10 @@ class ParticleGrid {
 
     // Create extreme depth of field effect - focus on middle row
     const depthOfFieldEffect = new DepthOfFieldEffect(this.camera, {
-      focusDistance: 0.12, // Adjusted focus distance for higher camera position
-      focalLength: 0.008, // Slightly increased for better focus control
+      focusDistance: .1, // Adjusted focus distance for higher camera position
+      focalLength: .8, // Slightly increased for better focus control
       bokehScale: 15.0, // Increased blur for more dramatic effect
-      height: 480,
+      height: 40,
     });
 
     // Add effect pass
@@ -260,6 +291,58 @@ class ParticleGrid {
           img.src = URL.createObjectURL(blob);
         });
     });
+  }
+
+  saveCameraState() {
+    const cameraState = {
+      position: {
+        x: this.camera.position.x,
+        y: this.camera.position.y,
+        z: this.camera.position.z,
+      },
+      rotation: {
+        x: this.cameraRotation.x,
+        y: this.cameraRotation.y,
+      },
+    };
+
+    try {
+      localStorage.setItem(this.cameraStateFile, JSON.stringify(cameraState));
+      console.log('Camera state saved:', cameraState);
+    } catch (error) {
+      console.warn('Failed to save camera state:', error);
+    }
+  }
+
+  loadCameraState() {
+    try {
+      const savedState = localStorage.getItem(this.cameraStateFile);
+      if (savedState) {
+        const cameraState = JSON.parse(savedState);
+
+        // Restore camera position
+        this.camera.position.set(
+          cameraState.position.x,
+          cameraState.position.y,
+          cameraState.position.z
+        );
+
+        // Restore camera rotation
+        this.cameraRotation.x = cameraState.rotation.x;
+        this.cameraRotation.y = cameraState.rotation.y;
+
+        // Apply rotation to camera
+        this.camera.rotation.order = 'YXZ';
+        this.camera.rotation.x = this.cameraRotation.x;
+        this.camera.rotation.y = this.cameraRotation.y;
+
+        console.log('Camera state loaded:', cameraState);
+      } else {
+        console.log('No saved camera state found, using default position');
+      }
+    } catch (error) {
+      console.warn('Failed to load camera state:', error);
+    }
   }
 
   animate() {
