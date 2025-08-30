@@ -21,9 +21,9 @@ class ParticleGrid {
     this.renderer.setClearColor(0x000000);
     document.body.appendChild(this.renderer.domElement);
 
-    // Position camera slightly above the grid with gentle downward angle
-    this.camera.position.set(0, 4, 6);
-    this.camera.lookAt(0, 0, 0);
+    // Position camera slightly above and to the right of the grid
+    this.camera.position.set(3, 4, 6);
+    this.camera.lookAt(3, 0, 0);
 
     // Setup post-processing for DOF
     this.setupPostProcessing();
