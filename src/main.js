@@ -38,8 +38,15 @@ class ParticleGrid {
     this.saveDelay = 1000; // Save after 1 second of no movement
     this.isMoving = false;
 
+    // Mouse interaction
+    this.mouse = new THREE.Vector2();
+    this.raycaster = new THREE.Raycaster();
+    this.hoveredParticle = null;
+    this.hoverAnimations = new Map(); // Track hover animations for each particle
+
     this.init();
     this.setupControls();
+    this.setupMouseControls();
     this.loadCameraState();
     this.start();
   }
@@ -82,6 +89,15 @@ class ParticleGrid {
 
     window.addEventListener('keyup', (event) => {
       this.keys[event.code] = false;
+    });
+  }
+
+  setupMouseControls() {
+    // Mouse move event for hover detection
+    window.addEventListener('mousemove', (event) => {
+      // Convert mouse coordinates to normalized device coordinates (-1 to +1)
+      this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+      this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
     });
   }
 
@@ -250,6 +266,8 @@ class ParticleGrid {
 
           // Store the original base color for animation
           plane.userData.baseColor = color.clone();
+          plane.userData.hoverMultiplier = 1.0; // Current hover color multiplier
+          plane.userData.targetHoverMultiplier = 1.0; // Target hover multiplier
 
           gridGroup.add(plane);
         }
@@ -353,9 +371,11 @@ class ParticleGrid {
       const highlightMultiplier = 1.0 + sharpPulse * 2.5; // Much brighter highlights
       const finalMultiplier = baseMultiplier * highlightMultiplier;
 
-      // Apply color with dramatic fade in/out effect
+      // Apply color with dramatic fade in/out effect and hover multiplier
       particle.material.color.copy(particle.userData.baseColor);
-      particle.material.color.multiplyScalar(finalMultiplier);
+      particle.material.color.multiplyScalar(
+        finalMultiplier * particle.userData.hoverMultiplier
+      );
     });
   }
 
@@ -565,6 +585,57 @@ class ParticleGrid {
     }
   }
 
+  updateMouseInteraction() {
+    // Update raycaster with camera and mouse position
+    this.raycaster.setFromCamera(this.mouse, this.camera);
+
+    // Get all particles from all grids
+    const allParticles = [];
+    this.grids.forEach((grid) => {
+      grid.children.forEach((particle) => {
+        allParticles.push(particle);
+      });
+    });
+
+    // Check for intersections
+    const intersects = this.raycaster.intersectObjects(allParticles);
+
+    // Reset previous hover state
+    if (
+      this.hoveredParticle &&
+      this.hoveredParticle !== intersects[0]?.object
+    ) {
+      this.hoveredParticle.userData.targetHoverMultiplier = 1.0;
+      this.hoveredParticle = null;
+    }
+
+    // Set new hover state
+    if (intersects.length > 0) {
+      const newHoveredParticle = intersects[0].object;
+      if (newHoveredParticle !== this.hoveredParticle) {
+        this.hoveredParticle = newHoveredParticle;
+        this.hoveredParticle.userData.targetHoverMultiplier = 8.0; // Multiply color by 8x
+      }
+    }
+  }
+
+  animateHoverEffects(deltaTime) {
+    // Animate hover color transitions for all particles
+    this.grids.forEach((grid) => {
+      grid.children.forEach((particle) => {
+        const userData = particle.userData;
+
+        // Smooth transition to target hover multiplier
+        const lerpSpeed = 8.0; // Speed of color transition
+        userData.hoverMultiplier = THREE.MathUtils.lerp(
+          userData.hoverMultiplier,
+          userData.targetHoverMultiplier,
+          lerpSpeed * deltaTime
+        );
+      });
+    });
+  }
+
   animate() {
     requestAnimationFrame(() => this.animate());
 
@@ -580,6 +651,12 @@ class ParticleGrid {
 
     // Update camera controls
     this.updateCamera(deltaTime);
+
+    // Update mouse interaction
+    this.updateMouseInteraction();
+
+    // Animate hover effects
+    this.animateHoverEffects(deltaTime);
 
     const scrollSpeed = 2.0;
 
@@ -602,7 +679,7 @@ class ParticleGrid {
     }
 
     // Animate floating white particles with same scroll offset
-    this.animateFloatingParticles(currentTime * 2, scrollOffset * .5);
+    this.animateFloatingParticles(currentTime * 2, scrollOffset * 0.5);
 
     // Render with post-processing
     this.composer.render();
