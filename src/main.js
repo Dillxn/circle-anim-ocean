@@ -217,7 +217,7 @@ class ParticleGrid {
 
     // Wave parameters for ocean-like effect
     this.waveParams = {
-      amplitude: 0.4, // Height of waves
+      amplitude: 1, // Height of waves
       frequency: 0.8, // Wave frequency
       speed: 1.2, // Wave animation speed
       waveLength: 4.0, // Distance between wave peaks
