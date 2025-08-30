@@ -357,20 +357,25 @@ class ParticleGrid {
       particle.rotation.z = waveSlope * 0.2;
 
       // Calculate distance-based opacity for depth of field effect
-      const distanceToCamera = particle.getWorldPosition(new THREE.Vector3()).distanceTo(this.camera.position);
+      const distanceToCamera = particle
+        .getWorldPosition(new THREE.Vector3())
+        .distanceTo(this.camera.position);
       const minDistance = 8.0; // Distance where opacity starts to fade (increased for more gradual)
       const maxDistance = 40.0; // Distance where opacity reaches minimum (extended range)
       const minOpacity = 0.02; // Lower minimum opacity for more dramatic fade
-      
+
       // Calculate opacity based on distance with smooth exponential curve
       let depthOpacity = 1.0;
       if (distanceToCamera > minDistance) {
         const fadeRange = maxDistance - minDistance;
-        const fadeProgress = Math.min((distanceToCamera - minDistance) / fadeRange, 1.0);
-        
+        const fadeProgress = Math.min(
+          (distanceToCamera - minDistance) / fadeRange,
+          1.0
+        );
+
         // Use smooth exponential curve for more natural falloff
         const smoothProgress = 1.0 - Math.pow(1.0 - fadeProgress, 2.5);
-        depthOpacity = 1.0 - (smoothProgress * (1.0 - minOpacity));
+        depthOpacity = 1.0 - smoothProgress * (1.0 - minOpacity);
       }
 
       // Subtle color variation based on wave height for depth effect
@@ -509,26 +514,32 @@ class ParticleGrid {
         }
 
         // Calculate distance-based opacity for floating particles
-        const distanceToCamera = particle.getWorldPosition(new THREE.Vector3()).distanceTo(this.camera.position);
+        const distanceToCamera = particle
+          .getWorldPosition(new THREE.Vector3())
+          .distanceTo(this.camera.position);
         const minDistance = 6.0; // Closer fade start for floating particles (increased)
         const maxDistance = 35.0; // Distance where opacity reaches minimum (extended)
         const minOpacity = 0.01; // Very low minimum opacity for floating particles
-        
+
         // Calculate depth opacity with smooth curve
         let depthOpacity = 1.0;
         if (distanceToCamera > minDistance) {
           const fadeRange = maxDistance - minDistance;
-          const fadeProgress = Math.min((distanceToCamera - minDistance) / fadeRange, 1.0);
-          
+          const fadeProgress = Math.min(
+            (distanceToCamera - minDistance) / fadeRange,
+            1.0
+          );
+
           // Use gentler exponential curve for floating particles
           const smoothProgress = 1.0 - Math.pow(1.0 - fadeProgress, 3.0);
-          depthOpacity = 1.0 - (smoothProgress * (1.0 - minOpacity));
+          depthOpacity = 1.0 - smoothProgress * (1.0 - minOpacity);
         }
 
         // Subtle opacity pulsing combined with depth opacity
         const pulsePhase = time * 0.6 + userData.floatOffset;
         const opacityMultiplier = 0.8 + Math.sin(pulsePhase) * 0.2;
-        particle.material.opacity = userData.opacity * opacityMultiplier * depthOpacity;
+        particle.material.opacity =
+          userData.opacity * opacityMultiplier * depthOpacity;
       });
     }
   }
@@ -609,7 +620,7 @@ class ParticleGrid {
   async loadCameraState() {
     try {
       const response = await fetch('http://localhost:3001/api/camera-state');
-      
+
       if (response.ok) {
         const cameraState = await response.json();
 
