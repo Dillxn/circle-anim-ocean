@@ -198,7 +198,7 @@ class ParticleGrid {
 
     // Wave parameters for ocean-like effect
     this.waveParams = {
-      amplitude: 0.3, // Height of waves
+      amplitude: 0.4, // Height of waves
       frequency: 0.8, // Wave frequency
       speed: 1.2, // Wave animation speed
       waveLength: 4.0, // Distance between wave peaks
@@ -464,7 +464,7 @@ class ParticleGrid {
     // Update camera controls
     this.updateCamera(deltaTime);
 
-    const scrollSpeed = 1.0;
+    const scrollSpeed = 2.0;
 
     // Infinite left scrolling with proper wrapping
     const totalWidth = this.gridSpacing * this.grids.length;
