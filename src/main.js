@@ -47,8 +47,12 @@ class ParticleGrid {
     this.init();
     this.setupControls();
     this.setupMouseControls();
-    this.loadCameraState();
-    this.start();
+    this.initializeApp();
+  }
+
+  async initializeApp() {
+    await this.loadCameraState();
+    await this.start();
   }
 
   async start() {
@@ -570,7 +574,7 @@ class ParticleGrid {
     });
   }
 
-  saveCameraState() {
+  async saveCameraState() {
     const cameraState = {
       position: {
         x: this.camera.position.x,
@@ -584,18 +588,30 @@ class ParticleGrid {
     };
 
     try {
-      localStorage.setItem(this.cameraStateFile, JSON.stringify(cameraState));
-      console.log('Camera state saved:', cameraState);
+      const response = await fetch('http://localhost:3001/api/camera-state', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(cameraState),
+      });
+
+      if (response.ok) {
+        console.log('Camera state saved:', cameraState);
+      } else {
+        console.warn('Failed to save camera state:', await response.text());
+      }
     } catch (error) {
       console.warn('Failed to save camera state:', error);
     }
   }
 
-  loadCameraState() {
+  async loadCameraState() {
     try {
-      const savedState = localStorage.getItem(this.cameraStateFile);
-      if (savedState) {
-        const cameraState = JSON.parse(savedState);
+      const response = await fetch('http://localhost:3001/api/camera-state');
+      
+      if (response.ok) {
+        const cameraState = await response.json();
 
         // Restore camera position
         this.camera.position.set(
@@ -619,6 +635,7 @@ class ParticleGrid {
       }
     } catch (error) {
       console.warn('Failed to load camera state:', error);
+      console.log('Using default camera position');
     }
   }
 
