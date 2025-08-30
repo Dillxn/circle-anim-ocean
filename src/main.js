@@ -25,7 +25,14 @@ class ParticleGrid {
     // Performance optimizations
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
+    // Camera controls
+    this.keys = {};
+    this.cameraRotation = { x: 0, y: 0 };
+    this.moveSpeed = 5.0;
+    this.lookSpeed = 2.0; // Speed for arrow key rotation
+
     this.init();
+    this.setupControls();
     this.start();
   }
 
@@ -57,6 +64,74 @@ class ParticleGrid {
         this.composer.setSize(window.innerWidth, window.innerHeight);
       }, 100);
     });
+  }
+
+  setupControls() {
+    // Keyboard controls
+    window.addEventListener('keydown', (event) => {
+      this.keys[event.code] = true;
+    });
+
+    window.addEventListener('keyup', (event) => {
+      this.keys[event.code] = false;
+    });
+  }
+
+  updateCamera(deltaTime) {
+    // Handle movement input (WASD)
+    const moveVector = new THREE.Vector3();
+
+    if (this.keys['KeyW']) moveVector.z -= 1;
+    if (this.keys['KeyS']) moveVector.z += 1;
+    if (this.keys['KeyA']) moveVector.x -= 1;
+    if (this.keys['KeyD']) moveVector.x += 1;
+
+    // Handle rotation input (Arrow keys)
+    if (this.keys['ArrowLeft'])
+      this.cameraRotation.y += this.lookSpeed * deltaTime;
+    if (this.keys['ArrowRight'])
+      this.cameraRotation.y -= this.lookSpeed * deltaTime;
+    if (this.keys['ArrowUp'])
+      this.cameraRotation.x += this.lookSpeed * deltaTime;
+    if (this.keys['ArrowDown'])
+      this.cameraRotation.x -= this.lookSpeed * deltaTime;
+
+    // Clamp vertical rotation
+    this.cameraRotation.x = Math.max(
+      -Math.PI / 2,
+      Math.min(Math.PI / 2, this.cameraRotation.x)
+    );
+
+    // Normalize movement vector
+    if (moveVector.length() > 0) {
+      moveVector.normalize();
+
+      // Get camera's current direction vectors (including vertical component)
+      const cameraDirection = new THREE.Vector3();
+      this.camera.getWorldDirection(cameraDirection);
+
+      const right = new THREE.Vector3();
+      right.crossVectors(cameraDirection, this.camera.up).normalize();
+
+      const up = new THREE.Vector3();
+      up.crossVectors(right, cameraDirection).normalize();
+
+      // Create movement relative to camera orientation (including vertical)
+      const movement = new THREE.Vector3();
+      movement.addScaledVector(cameraDirection, -moveVector.z); // Forward/backward
+      movement.addScaledVector(right, moveVector.x); // Left/right
+
+      // Apply movement
+      this.camera.position.addScaledVector(
+        movement,
+        this.moveSpeed * deltaTime
+      );
+    }
+
+    // Apply rotation
+    this.camera.rotation.order = 'YXZ';
+    this.camera.rotation.y = this.cameraRotation.y;
+    this.camera.rotation.x = this.cameraRotation.x;
   }
 
   async createParticleSystem() {
@@ -196,13 +271,19 @@ class ParticleGrid {
     }
 
     // Use performance.now() for better precision
-    const time = performance.now() * 0.001;
+    const currentTime = performance.now() * 0.001;
+    const deltaTime = currentTime - (this.lastTime || currentTime);
+    this.lastTime = currentTime;
+
+    // Update camera controls
+    this.updateCamera(deltaTime);
+
     const scrollSpeed = 1.0;
 
     // Infinite left scrolling with optimized loop
     for (let i = 0; i < this.grids.length; i++) {
       const grid = this.grids[i];
-      grid.position.x = i * this.gridSpacing - time * scrollSpeed;
+      grid.position.x = i * this.gridSpacing - currentTime * scrollSpeed;
 
       // Wrap around when grid moves too far left
       if (grid.position.x < -this.gridSpacing) {
