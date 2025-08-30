@@ -362,8 +362,8 @@ class ParticleGrid {
     console.log('Creating floating white particles...');
 
     // Parameters for floating particles
-    const particleCount = 5000;
-    const heightRange = { min: -10, max: 8 }; // Height range for particles
+    const particleCount = 500;
+    const heightRange = { min: -3, max: 7 }; // Height range for particles
 
     // Create geometry for smaller white dots
     const dotGeometry = new THREE.SphereGeometry(0.02, 3, 2); // Smaller radius and fewer segments
@@ -372,7 +372,7 @@ class ParticleGrid {
     const dotMaterial = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: .2, // More transparent
+      opacity: .1, // More transparent
     });
 
     // Create particle system - use multiple groups like the main grid for scrolling
